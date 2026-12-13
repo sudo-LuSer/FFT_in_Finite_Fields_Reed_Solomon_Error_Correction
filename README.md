@@ -326,3 +326,48 @@ For x86, use an appropriate compiler target such as `-march=native` to enable
 the best instruction set supported by the build machine. The SIMD path can be
 disabled for comparison by omitting MIPP from the include path; benchmark both
 builds on the target hardware before drawing performance conclusions.
+
+## Finite-field multiplication: Barrett and Montgomery
+
+The field is represented in the polynomial basis. Therefore the modulus is the
+primitive polynomial p(x) over GF(2), and multiplication is a carry-less
+polynomial product followed by polynomial reduction. This is not integer
+multiplication modulo 2^m or modulo 2^m-1.
+
+GaloisField::mul() now uses polynomial Barrett reduction. The implementation
+precomputes the polynomial quotient mu(x) = floor(x^(2m) / p(x)) and reduces
+a carry-less product using shifts, carry-less products and one final
+polynomial correction. GaloisField::mul_log() retains the log/antilog
+implementation as a reference. GaloisField::mul_batch() applies the same
+Barrett reduction to independent products and uses MIPP uint64_t lanes when
+RS_USE_MIPP is enabled.
+
+Polynomial Montgomery arithmetic is also exposed for sustained computations
+whose operands can remain in Montgomery representation:
+
+- to_montgomery(a) converts a into the representation associated with R(x) = x^m.
+- montgomery_mul(a_mont, b_mont) multiplies values already in Montgomery form.
+- from_montgomery(a_mont) converts the result back to the polynomial basis.
+- mul_montgomery(a, b) is a convenience/reference operation that includes both
+  conversions; it is not expected to beat one Barrett multiplication.
+
+For the current encoder, the hot loop uses a precomputed multiplication-table
+row for each feedback symbol. MIPP vectorizes the contiguous parity update
+across generator coefficients, processing parity positions from high to low
+to preserve the original recurrence. Both the standalone RS_Encoder and the
+StreamPU Encoder_RS use this implementation. The Montgomery API is available
+for future kernels where values can stay in Montgomery form across many
+operations; converting every isolated symbol product would add overhead.
+
+### Field arithmetic tests
+
+The test suite compares Barrett multiplication against the log/antilog
+reference, checks Montgomery round trips/products, and exercises the MIPP batch
+path against scalar results for every supported field degree. Smaller fields
+are checked exhaustively.
+
+```bash
+cmake -S SW -B SW/build -DMIPP_INCLUDE_DIR=/path/to/MIPP/include -DCMAKE_BUILD_TYPE=Release
+cmake --build SW/build -j
+ctest --test-dir SW/build --output-on-failure
+```
