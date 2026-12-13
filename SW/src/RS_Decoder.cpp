@@ -25,6 +25,7 @@ inline mipp::Reg<int> gf_mul_simd(mipp::Reg<int> a,
     const mipp::Reg<int> zero(0);
     const mipp::Reg<int> one(1);
     const mipp::Reg<int> red(reduction);
+    const mipp::Reg<int> field_mask((1 << m) - 1);
     mipp::Reg<int> product(0);
 
     for (int bit = 0; bit < m; ++bit)
@@ -34,7 +35,7 @@ inline mipp::Reg<int> gf_mul_simd(mipp::Reg<int> a,
 
         const mipp::Reg<int> high_bit = (a >> (m - 1)) & one;
         const mipp::Reg<int> reduction_mask = zero - high_bit;
-        a = (a << 1) ^ (red & reduction_mask);
+        // Discard the x^m bit before applying the low m reduction terms.\n        a = ((a << 1) & field_mask) ^ (red & reduction_mask);
         b = b >> 1;
     }
     return product;
