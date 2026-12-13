@@ -215,8 +215,8 @@ void GaloisField::mul_batch(const int* a,
     alignas(64) std::uint64_t b_lanes[lanes];
     alignas(64) std::uint64_t out_lanes[lanes];
 
-    const mipp::Reg<std::uint64_t> zero(0);
-    const mipp::Reg<std::uint64_t> one(1);
+    const mipp::Reg<std::uint64_t> zero(std::uint64_t{0});
+    const mipp::Reg<std::uint64_t> one(std::uint64_t{1});
     const mipp::Reg<std::uint64_t> primitive(static_cast<std::uint64_t>(prim_poly));
     const mipp::Reg<std::uint64_t> field_mask_reg(field_mask);
     const mipp::Reg<std::uint64_t> remainder_mask_reg(
@@ -226,7 +226,7 @@ void GaloisField::mul_batch(const int* a,
     auto clmul_lanes = [&](mipp::Reg<std::uint64_t> lhs,
                            mipp::Reg<std::uint64_t> rhs,
                            const int bits) {
-        mipp::Reg<std::uint64_t> product(0);
+        mipp::Reg<std::uint64_t> product(std::uint64_t{0});
         for (int bit = 0; bit < bits; ++bit) {
             const mipp::Reg<std::uint64_t> select = zero - (rhs & one);
             product ^= (lhs & select);
