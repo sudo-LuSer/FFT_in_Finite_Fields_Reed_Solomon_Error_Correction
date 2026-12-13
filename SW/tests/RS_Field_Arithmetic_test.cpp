@@ -76,7 +76,7 @@ int main()
 #endif
 
     try {
-        std::mt19937_64 rng(0xB4RRE77ULL);
+        std::mt19937_64 rng(0xB4AEE77ULL);
         for (int m = 2; m <= 20; ++m)
             test_field_degree(m, rng);
         std::cout << "All Barrett and Montgomery field tests passed.\n";
