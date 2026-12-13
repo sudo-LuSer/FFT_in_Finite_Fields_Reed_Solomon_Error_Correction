@@ -5,7 +5,7 @@
 
 #include <vector>
 #include "RS_tools.hpp"
-#include "Encoder_RS.hpp"
+#include "RS_Encoder.hpp"
 
 class RS_Decoder {
 private:
