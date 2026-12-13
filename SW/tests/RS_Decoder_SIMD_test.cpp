@@ -2,6 +2,10 @@
 #include "RS_Encoder.hpp"
 #include "RS_Decoder.hpp"
 
+#ifdef RS_USE_MIPP
+#include <mipp.h>
+#endif
+
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
