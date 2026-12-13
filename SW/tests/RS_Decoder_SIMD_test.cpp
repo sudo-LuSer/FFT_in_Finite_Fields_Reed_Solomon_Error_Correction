@@ -43,6 +43,10 @@ static void test_code(int m, int n, int k, int trials, unsigned seed)
         std::vector<int> codeword;
         encoder.encode(message, codeword);
         require(codeword.size() == static_cast<std::size_t>(n), "encoder returned an invalid codeword length");
+        const std::vector<int> clean_syndromes = decoder.compute_syndromes(codeword);
+        require(std::all_of(clean_syndromes.begin(), clean_syndromes.end(),
+                            [](int value) { return value == 0; }),
+                "encoder output is not a valid RS codeword");
 
         std::vector<int> received = codeword;
         std::shuffle(positions.begin(), positions.end(), rng);
