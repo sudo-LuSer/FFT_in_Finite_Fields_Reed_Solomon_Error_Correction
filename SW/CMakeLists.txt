@@ -50,4 +50,13 @@ if (BUILD_TESTING)
         target_compile_definitions(RS_DECODER_TEST PRIVATE ${RS_SIMD_DEFINITIONS})
     endif()
     add_test(NAME RS_DECODER_TEST COMMAND RS_DECODER_TEST)
+
+    # Scalar baseline compiled from the identical source files, without RS_USE_MIPP.
+    add_executable(RS_DECODER_TEST_SCALAR
+        tests/RS_Decoder_SIMD_test.cpp
+        src/RS_Encoder.cpp
+        src/RS_Decoder.cpp
+        src/RS_tools.cpp)
+    target_include_directories(RS_DECODER_TEST_SCALAR PRIVATE include)
+    add_test(NAME RS_DECODER_TEST_SCALAR COMMAND RS_DECODER_TEST_SCALAR)
 endif()
