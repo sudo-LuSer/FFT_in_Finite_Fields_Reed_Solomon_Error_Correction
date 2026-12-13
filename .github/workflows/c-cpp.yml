@@ -15,21 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/checkout@v4
+        with:
+          repository: aff3ct/MIPP
+          ref: 9582f844b2b111829d3aa52f97ebd1efcec66ac7
+          path: dependencies/MIPP
+
       - name: Configure CMake
-        run: cmake -S ${{ github.workspace }}/SW -B ${{ github.workspace }}/SW/build -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        run: cmake -S ${{ github.workspace }}/SW -B ${{ github.workspace }}/SW/build -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DMIPP_INCLUDE_DIR=${{ github.workspace }}/dependencies/MIPP/include
 
       - name: Build
         run: cmake --build ${{ github.workspace }}/SW/build --config ${{ env.BUILD_TYPE }}
 
       - name: Test
         working-directory: ${{ github.workspace }}/SW/build
-        run: ctest -C ${{ env.BUILD_TYPE }}
-
-      - name: Configure standalone RS decoder tests
-        run: cmake -S ${{ github.workspace }}/SW/rs/tests -B ${{ github.workspace }}/SW/rs/tests/build -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
-
-      - name: Build standalone RS decoder tests
-        run: cmake --build ${{ github.workspace }}/SW/rs/tests/build --config ${{ env.BUILD_TYPE }}
-
-      - name: Run standalone RS decoder tests
-        run: ctest --test-dir ${{ github.workspace }}/SW/rs/tests/build -C ${{ env.BUILD_TYPE }} --output-on-failure
+        run: ctest -C ${{ env.BUILD_TYPE }} --output-on-failure

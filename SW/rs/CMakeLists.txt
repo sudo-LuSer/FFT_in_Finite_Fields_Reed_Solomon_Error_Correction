@@ -23,12 +23,19 @@ set(STREAMPU_ROOT $ENV{STREAMPU_ROOT} CACHE PATH "Path to StreamPU")
 set(AFF3CT_INCLUDE_DIRS
     ${AFF3CT_ROOT}/include
     ${AFF3CT_ROOT}/src
+    ${AFF3CT_ROOT}/lib/MIPP/include
     ${AFF3CT_ROOT}/lib/MIPP/src
     ${AFF3CT_ROOT}/lib/cli/src
     ${AFF3CT_ROOT}/lib/date/include/date
 )
 
 include_directories(${AFF3CT_INCLUDE_DIRS})
+
+if (EXISTS "${AFF3CT_ROOT}/lib/MIPP/include/mipp.h" OR
+    EXISTS "${AFF3CT_ROOT}/lib/MIPP/src/mipp.h")
+    add_definitions(-DRS_USE_MIPP=1)
+    message(STATUS "MIPP SIMD enabled")
+endif()
 
 # Find AFF3CT library
 file(GLOB AFF3CT_LIBRARY "${AFF3CT_ROOT}/build/lib/libaff3ct*.a")

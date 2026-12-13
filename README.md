@@ -296,36 +296,78 @@ Supervisor:
 This project is intended for **academic and research purposes**.
 
 
-## Algebraic RS decoder and finite-field FFT
+## MIPP SIMD acceleration
 
-The C++ decoder in `SW/rs/src/custom/RS_Decoder.cpp` and the standalone
-copy in `SW/src/RS_Decoder.cpp` use syndrome computation, Berlekamp–Massey,
-Chien search and Forney magnitudes. The decoder supports up to
-`floor((n-k)/2)` unknown symbol errors and verifies all syndromes after
-correction. Use `try_decode(received, corrected)` to receive a failure status;
-`decode(received)` throws if correction cannot be verified.
+The original algebraic decoder pipeline is retained: syndrome computation,
+Berlekamp–Massey, Chien search, Forney magnitudes, and the final correction.
+When MIPP is available, independent syndrome roots and Chien positions are
+evaluated in SIMD lanes. Berlekamp–Massey polynomial updates, discrepancy
+products, Forney polynomial evaluations, and the syndrome-locator product also
+use MIPP vector operations where the data layout permits it.
 
-Two generator-root conventions are supported:
-- `first_root = 1` (roots `alpha^1 ... alpha^(n-k)`), the default matching
-  the custom `GaloisField::define_generator` encoder.
-- `first_root = 0` (roots `alpha^0 ... alpha^(n-k-1)`), matching the
-  alternate `RS_Encoder_NTL` convention. The StreamPU wrapper accepts this
-  as its fourth argument: `Decoder_RS(n, k, m, 0)`.
+The vector finite-field multiplier uses carry-less polynomial arithmetic over
+the same `GF(2^m)` and the configured primitive polynomial. This avoids
+per-lane scalar table lookups. Non-vector tails use the original scalar field
+operations. The implementation therefore remains usable when MIPP is not
+available, but the MIPP build is required to enable explicit SIMD instructions.
 
-For full-length codes `n = 2^m-1` whose multiplicative group order factors into
-small radices, a mixed-radix finite-field FFT can evaluate syndromes and
-perform Chien search. It transforms over the code's own `GF(2^m)`; it is not
-an unrelated prime-modulus NTT. Short or unsuitable cases use direct algebraic
-kernels. This path is conditional and should be benchmarked for each target.
+### Build with MIPP
 
-### Decoder tests
-
-The tests build without AFF3CT/StreamPU and check both source layouts, zero to
-maximum correctable errors, odd/even redundancy, both root conventions, and a
-large full-length code that exercises the transform path:
+MIPP is header-only for the operations used by this decoder. Pass the directory
+that contains `mipp.h` to CMake:
 
 ```bash
-cmake -S SW/rs/tests -B build-rs-tests -DCMAKE_BUILD_TYPE=Release
-cmake --build build-rs-tests -j
-ctest --test-dir build-rs-tests --output-on-failure
+cmake -S SW -B SW/build -DMIPP_INCLUDE_DIR=/path/to/MIPP/include -DCMAKE_BUILD_TYPE=Release
+cmake --build SW/build -j
+ctest --test-dir SW/build --output-on-failure
+```
+
+For x86, use an appropriate compiler target such as `-march=native` to enable
+the best instruction set supported by the build machine. The SIMD path can be
+disabled for comparison by omitting MIPP from the include path; benchmark both
+builds on the target hardware before drawing performance conclusions.
+
+## Finite-field multiplication: Barrett and Montgomery
+
+The field is represented in the polynomial basis. Therefore the modulus is the
+primitive polynomial p(x) over GF(2), and multiplication is a carry-less
+polynomial product followed by polynomial reduction. This is not integer
+multiplication modulo 2^m or modulo 2^m-1.
+
+GaloisField::mul() now uses polynomial Barrett reduction. The implementation
+precomputes the polynomial quotient mu(x) = floor(x^(2m) / p(x)) and reduces
+a carry-less product using shifts, carry-less products and one final
+polynomial correction. GaloisField::mul_log() retains the log/antilog
+implementation as a reference. GaloisField::mul_batch() applies the same
+Barrett reduction to independent products and uses MIPP uint64_t lanes when
+RS_USE_MIPP is enabled.
+
+Polynomial Montgomery arithmetic is also exposed for sustained computations
+whose operands can remain in Montgomery representation:
+
+- to_montgomery(a) converts a into the representation associated with R(x) = x^m.
+- montgomery_mul(a_mont, b_mont) multiplies values already in Montgomery form.
+- from_montgomery(a_mont) converts the result back to the polynomial basis.
+- mul_montgomery(a, b) is a convenience/reference operation that includes both
+  conversions; it is not expected to beat one Barrett multiplication.
+
+For the current encoder, the hot loop uses a precomputed multiplication-table
+row for each feedback symbol. MIPP vectorizes the contiguous parity update
+across generator coefficients, processing parity positions from high to low
+to preserve the original recurrence. Both the standalone RS_Encoder and the
+StreamPU Encoder_RS use this implementation. The Montgomery API is available
+for future kernels where values can stay in Montgomery form across many
+operations; converting every isolated symbol product would add overhead.
+
+### Field arithmetic tests
+
+The test suite compares Barrett multiplication against the log/antilog
+reference, checks Montgomery round trips/products, and exercises the MIPP batch
+path against scalar results for every supported field degree. Smaller fields
+are checked exhaustively.
+
+```bash
+cmake -S SW -B SW/build -DMIPP_INCLUDE_DIR=/path/to/MIPP/include -DCMAKE_BUILD_TYPE=Release
+cmake --build SW/build -j
+ctest --test-dir SW/build --output-on-failure
 ```
