@@ -18,7 +18,7 @@ using namespace spu;
 using namespace spu::module;
 
 Encoder_RS::Encoder_RS(const int n, const int k, const int m, const GaloisField& gf)
-    : Stateful(), n(n), k(k), m(m), gf(gf), t((n - k) / 2), r(n - k)
+    : Stateful(), n(n), k(k), m(m), t((n - k) / 2), r(n - k), gf(gf)
 {
     if (n <= k)
         throw std::invalid_argument("n must be greater than k");
