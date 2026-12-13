@@ -228,7 +228,7 @@ void GaloisField::mul_batch(const int* a,
                            const int bits) {
         mipp::Reg<std::uint64_t> product(std::uint64_t{0});
         for (int bit = 0; bit < bits; ++bit) {
-            const mipp::Reg<std::uint64_t> select = zero - (rhs & one);
+            const mipp::Reg<std::uint64_t> select = ((rhs & one) != zero).toReg<std::uint64_t>();
             product ^= (lhs & select);
             lhs <<= 1;
             rhs >>= 1;
@@ -260,7 +260,7 @@ void GaloisField::mul_batch(const int* a,
             (clmul_lanes(q3, primitive, m + 1) & remainder_mask_reg);
         const mipp::Reg<std::uint64_t> high_bit =
             (remainder >> m) & one;
-        const mipp::Reg<std::uint64_t> correction_mask = zero - high_bit;
+        const mipp::Reg<std::uint64_t> correction_mask = (high_bit != zero).toReg<std::uint64_t>();
         remainder ^= (primitive & correction_mask);
         remainder &= field_mask_reg;
 
